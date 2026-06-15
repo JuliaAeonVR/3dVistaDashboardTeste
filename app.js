@@ -36,8 +36,18 @@ function parseCSV(csvText) {
 document.addEventListener('DOMContentLoaded', () => {
     initNavigation();
     initSettings();
+    initExportBtn();
     renderAll();
 });
+
+function initExportBtn() {
+    const btn = document.getElementById('btn-export-csv');
+    if(btn) {
+        btn.addEventListener('click', () => {
+            exportCSVReport();
+        });
+    }
+}
 
 function initNavigation() {
     const navItems = document.querySelectorAll('.nav-item');
@@ -439,4 +449,58 @@ function renderAnalyticsView(sceneFilter = 'all') {
         `;
         grid.appendChild(card);
     });
+}
+
+function exportCSVReport() {
+    const filter = document.getElementById('home-month-filter');
+    const monthFilter = filter.value;
+
+    // Filter page2
+    let fPage2 = appData.page2;
+    if (monthFilter !== 'all') {
+        fPage2 = fPage2.filter(row => {
+            const rawDate = row.Timestamp || row.timestamp || row.timestamp_;
+            if(!rawDate) return false;
+            const d = new Date(rawDate);
+            if(isNaN(d)) return false;
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` === monthFilter;
+        });
+    }
+
+    if (fPage2.length === 0) {
+        alert("Não há dados para exportar neste período.");
+        return;
+    }
+
+    const headers = ["Data/Hora", "ID da Sessão", "Total de Questões", "Acertos", "Aproveitamento"];
+    const rows = [headers.join(",")];
+
+    fPage2.forEach(row => {
+        const rawDate = row.Timestamp || row.timestamp || row.timestamp_ || '';
+        const timestamp = rawDate ? new Date(rawDate).toLocaleString('pt-BR') : '';
+        const id = row.Session_ID || row.session_id || row.SessionId || '';
+        const totalQ = row.Total_Questions || row.total_questions || row.TotalQuestions || '0';
+        const totalC = row.Total_Correct || row.total_correct || row.TotalCorrect || '0';
+        const pct = row.Percentage || row.percentage || '0%';
+        
+        rows.push([
+            `"${timestamp}"`,
+            `"${id}"`,
+            totalQ,
+            totalC,
+            `"${pct}"`
+        ].join(","));
+    });
+
+    const csvContent = "\uFEFF" + rows.join("\n");
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sessoes_3dvista_${monthFilter === 'all' ? 'todos_os_meses' : monthFilter}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
 }
